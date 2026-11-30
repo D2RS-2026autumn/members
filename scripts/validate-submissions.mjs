@@ -80,6 +80,9 @@ async function resolveEffectiveAuthor(author, association) {
   }
   if (author !== "github-actions[bot]") {
     if (!isMaintainerAssociation(association)) {
+      if (isListedMaintainer(author)) {
+        return { author, association: "MAINTAINER" };
+      }
       const permission = await githubApi(
         `/collaborators/${encodeURIComponent(author)}/permission`,
         { allowNotFound: true },
@@ -116,6 +119,25 @@ async function resolveEffectiveAuthor(author, association) {
   }
 
   return { author: issue.user.login, association: "CONTRIBUTOR" };
+}
+
+function isListedMaintainer(author) {
+  if (!process.env.GITHUB_BASE_SHA) {
+    return false;
+  }
+  try {
+    const source = git([
+      "show",
+      `${process.env.GITHUB_BASE_SHA}:.github/maintainers.json`,
+    ]);
+    const maintainers = JSON.parse(source);
+    return Array.isArray(maintainers.logins)
+      && maintainers.logins.some(
+        (login) => String(login).toLowerCase() === author.toLowerCase(),
+      );
+  } catch {
+    return false;
+  }
 }
 
 function validatePullRequestScope({ changedFiles, author, association }) {
