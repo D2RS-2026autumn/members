@@ -50,7 +50,7 @@ function getChangedFiles(baseSha, headSha) {
     });
 }
 
-async function githubApi(path) {
+async function githubApi(path, { allowNotFound = false } = {}) {
   const token = process.env.GITHUB_TOKEN;
   const repository = process.env.GITHUB_REPOSITORY;
   if (!token || !repository) {
@@ -65,6 +65,9 @@ async function githubApi(path) {
       "User-Agent": "d2rs-homework-validator",
     },
   });
+  if (response.status === 404 && allowNotFound) {
+    return null;
+  }
   if (!response.ok) {
     throw new Error(`读取 PR 信息失败（HTTP ${response.status}）`);
   }
@@ -72,7 +75,19 @@ async function githubApi(path) {
 }
 
 async function resolveEffectiveAuthor(author, association) {
+  if (!author) {
+    return { author, association };
+  }
   if (author !== "github-actions[bot]") {
+    if (!isMaintainerAssociation(association)) {
+      const permission = await githubApi(
+        `/collaborators/${encodeURIComponent(author)}/permission`,
+        { allowNotFound: true },
+      );
+      if (["admin", "maintain", "write"].includes(permission?.permission)) {
+        return { author, association: "MAINTAINER" };
+      }
+    }
     return { author, association };
   }
 
