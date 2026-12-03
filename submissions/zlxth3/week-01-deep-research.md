@@ -4,7 +4,7 @@ github: zlxth3
 studentId: "2026303120504"
 studentName: "张李锌"
 title: "大豆分期施氮对大豆产量及养分去向机理研究"
-submittedAt: "2026-12-03T17:20:41.000Z"
+submittedAt: "2026-12-03T17:21:13.000Z"
 ---
 
 ## 研究问题
