@@ -4,7 +4,7 @@ github: hjdf1
 studentId: "2026303120504"
 studentName: "张李锌"
 title: "大豆分期施氮对大豆产量及养分去向机理研究"
-submittedAt: "2026-12-04T00:28:01.000Z"
+submittedAt: "2026-12-04T00:46:43.000Z"
 ---
 
 ```markdown
@@ -17,4 +17,6 @@ submittedAt: "2026-12-04T00:28:01.000Z"
 来源：
 https://link.springer.com/article/10.1007/s42729-020-00322-x
 https://www.mdpi.com/2504-3129/7/1/1
+
+index.html
 ```
