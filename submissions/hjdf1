@@ -1,0 +1,36 @@
+### GitHub 用户名
+
+hjdf1
+
+### 仓库名称
+
+ai-application-course-notes
+
+### 仓库链接
+
+https://github.com/hjdf1/ai-application-course-notes
+
+### 公开访问链接
+
+ https://hjdf1.github.io/ai-application-course-notes/
+
+### 特色说明
+
+```markdown
+这个网站是一份AI应用课程笔记，把“看教程”和“记笔记”放在同一个页面里。
+
+内容：围绕 DeepSeek 模型、GitHub 协作、Windows 下 Codex 配置、直接调用 API 四条线展开，偏动手实践。
+
+组织方式：左边/主区是线性课程，旁边有“我的课程笔记”面板，可随时新增、修改、删除自己的笔记。
+
+技术实现：静态 HTML/CSS/JS 页面，托管在 GitHub Pages；个人笔记存在浏览器本地，不上传公开。
+
+最值得展示的特色：边读边记不切换页面；命令和配置可直接复制操作；明确区分 Codex 接入与直接调 API 两条路径；界面有卡通元素，比较轻松友好。
+
+是一个轻量、可边学边记的 AI 实践课程笔记站。
+```
+
+### 提交前确认
+
+- [x] 我确认 GitHub 用户名属于当前账户，仓库存在且为公开访问，Pages 链接中的用户名和仓库名称正确。
+- [x] 我了解校验通过后系统会创建 Pull Request，最终是否合并由教师审核决定。
