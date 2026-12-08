@@ -48,7 +48,8 @@ Issue 全自动模式需要 GitHub Actions 拥有创建 Pull Request 的权限�
 - 仓库链接必须是 `https://github.com/<GitHub用户名>/<仓库名称>`。
 - 公开访问链接必须是 `https://<GitHub用户名>.github.io/<仓库名称>/`。
 - 两个链接中的用户名和仓库名称必须与表单字段一致。
-- GitHub 用户名必须与创建 Issue 的账户一致。
+- GitHub 用户名必须与当前创建 Issue 的登录账户一致。
+- 系统会通过 GitHub API 检查仓库是否存在，且必须可以公开访问。
 - 特色说明至少 20 个有效字符，最多 2000 字。
 
 Issue 工作流会再次执行相同校验。校验通过后，机器人从课程成员登记或已有提交中读取学号与公开姓名，生成 `submissions/<GitHub用户名>/week-02-analysis.md`，并创建 Pull Request。

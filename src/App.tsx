@@ -749,6 +749,12 @@ function AssignmentPage({
 const GITHUB_USERNAME_PATTERN = /^[a-z\d](?:[a-z\d-]{0,37}[a-z\d])?$/i;
 const REPOSITORY_NAME_PATTERN = /^[a-z\d][a-z\d._-]{0,99}$/i;
 const STUDENT_ID_PATTERN = /^2026\d{9}$/;
+type RepositoryLookupStatus =
+  | "idle"
+  | "checking"
+  | "found"
+  | "not-found"
+  | "unavailable";
 const DRAFT_INTRO = `## 研究问题
 
 ## 检索与核验
@@ -808,7 +814,12 @@ function isGitHubPagesProjectUrl(value: string, github: string, repositoryName: 
   }
 }
 
-function repositoryLinkHint(value: string, github: string, repositoryName: string) {
+function repositoryLinkHint(
+  value: string,
+  github: string,
+  repositoryName: string,
+  lookupStatus: RepositoryLookupStatus,
+) {
   const format = "正确格式：https://github.com/<GitHub用户名>/<仓库名称>";
   const normalizedValue = value.trim();
   if (!normalizedValue) {
@@ -832,6 +843,18 @@ function repositoryLinkHint(value: string, github: string, repositoryName: strin
   }
   if (mismatches.length) {
     return `${format}。您提交的链接中${mismatches.join("和")}与前面所填的不一致。`;
+  }
+  if (lookupStatus === "checking") {
+    return `${format}。正在核验仓库是否存在…`;
+  }
+  if (lookupStatus === "not-found") {
+    return `${format}。未找到该公开仓库，请检查用户名、仓库名称或仓库访问权限。`;
+  }
+  if (lookupStatus === "unavailable") {
+    return `${format}。暂时无法完成仓库存在性核验，请稍后重试。`;
+  }
+  if (lookupStatus === "found") {
+    return `${format}。仓库已确认存在且可公开访问。`;
   }
   return format;
 }
@@ -976,6 +999,8 @@ function LearningNotesComposer({
   );
   const [confirmed, setConfirmed] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [repositoryLookupStatus, setRepositoryLookupStatus] =
+    useState<RepositoryLookupStatus>("idle");
 
   useEffect(() => {
     localStorage.setItem(
@@ -997,12 +1022,67 @@ function LearningNotesComposer({
   const usernameValid = GITHUB_USERNAME_PATTERN.test(normalizedGithub);
   const repositoryNameValid = REPOSITORY_NAME_PATTERN.test(normalizedRepositoryName);
   const repositoryCoordinates = parseGitHubRepositoryUrl(normalizedProjectUrl);
-  const repositoryUrlValid = Boolean(
+  const repositoryLinkMatchesFields = Boolean(
     repositoryCoordinates
     && repositoryCoordinates.github.toLowerCase() === normalizedGithub.toLowerCase()
     && repositoryCoordinates.repositoryName.toLowerCase()
       === normalizedRepositoryName.toLowerCase(),
   );
+  const repositoryUrlValid =
+    repositoryLinkMatchesFields && repositoryLookupStatus === "found";
+
+  useEffect(() => {
+    if (!repositoryCoordinates || !repositoryLinkMatchesFields) {
+      setRepositoryLookupStatus("idle");
+      return;
+    }
+
+    const controller = new AbortController();
+    setRepositoryLookupStatus("checking");
+    const timer = window.setTimeout(async () => {
+      try {
+        const response = await fetch(
+          `https://api.github.com/repos/${encodeURIComponent(repositoryCoordinates.github)}/${
+            encodeURIComponent(repositoryCoordinates.repositoryName)
+          }`,
+          {
+            headers: {
+              Accept: "application/vnd.github+json",
+              "X-GitHub-Api-Version": "2022-11-28",
+            },
+            signal: controller.signal,
+          },
+        );
+        if (response.status === 404) {
+          setRepositoryLookupStatus("not-found");
+          return;
+        }
+        if (!response.ok) {
+          setRepositoryLookupStatus("unavailable");
+          return;
+        }
+        const repositoryInfo = await response.json() as { private?: boolean };
+        setRepositoryLookupStatus(repositoryInfo.private ? "not-found" : "found");
+      } catch (error) {
+        if (error instanceof Error && error.name === "AbortError") {
+          return;
+        }
+        setRepositoryLookupStatus("unavailable");
+      }
+    }, 450);
+
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [
+    normalizedGithub,
+    normalizedRepositoryName,
+    repositoryCoordinates?.github,
+    repositoryCoordinates?.repositoryName,
+    repositoryLinkMatchesFields,
+  ]);
+
   const pagesUrlValid = isGitHubPagesProjectUrl(
     normalizedPagesUrl,
     normalizedGithub,
@@ -1012,6 +1092,7 @@ function LearningNotesComposer({
     normalizedProjectUrl,
     normalizedGithub,
     normalizedRepositoryName,
+    repositoryLookupStatus,
   );
   const pagesUrlHint = pagesLinkHint(
     normalizedPagesUrl,
@@ -1074,9 +1155,9 @@ function LearningNotesComposer({
 
   const checks = [
     {
-      label: "GitHub 用户名",
+      label: "GitHub 用户名与提交账户",
       detail: usernameValid
-        ? `提交账户需为 @${normalizedGithub}`
+        ? `填写为 @${normalizedGithub}；提交后核对当前 Issue 作者`
         : "填写创建 Issue 的 GitHub 用户名，不需要写 @",
       complete: usernameValid,
     },
@@ -1089,10 +1170,24 @@ function LearningNotesComposer({
     },
     {
       label: "仓库链接匹配",
-      detail: repositoryUrlValid
+      detail: repositoryLinkMatchesFields
         ? "用户名与仓库名称一致"
         : "应为 https://github.com/<用户名>/<仓库名称>",
-      complete: repositoryUrlValid,
+      complete: repositoryLinkMatchesFields,
+    },
+    {
+      label: "仓库存在性",
+      detail:
+        repositoryLookupStatus === "checking"
+          ? "正在向 GitHub 核验…"
+          : repositoryLookupStatus === "found"
+            ? "仓库存在且可公开访问"
+            : repositoryLookupStatus === "not-found"
+              ? "未找到公开仓库，请检查用户名和仓库名"
+              : repositoryLookupStatus === "unavailable"
+                ? "暂时无法核验，请稍后重试"
+                : "链接匹配后自动核验",
+      complete: repositoryLookupStatus === "found",
     },
     {
       label: "Pages 链接匹配",
@@ -1164,7 +1259,7 @@ function LearningNotesComposer({
                 spellCheck={false}
                 maxLength={39}
               />
-              <small>必须与最终创建 Issue 的 GitHub 账户一致。</small>
+              <small>创建 Issue 后，系统会核对它是否与当前登录的 GitHub 账户一致。</small>
             </label>
             <label className="composer-field">
               <span>仓库名称</span>

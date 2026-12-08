@@ -10,6 +10,7 @@ import {
   validateLearningNotesProject,
 } from "./course-data.mjs";
 import { normalizeIssueFormValue, parseIssueForm } from "./issue-forms.mjs";
+import { getPublicRepositoryError } from "./repository-validation.mjs";
 
 const token = process.env.SUBMISSION_BOT_TOKEN || process.env.GITHUB_TOKEN;
 const usesExternalBotToken = Boolean(process.env.SUBMISSION_BOT_TOKEN);
@@ -491,6 +492,12 @@ async function processLearningNotes(fields) {
   }
   if (!assignment) {
     errors.push("第二次作业尚未正确配置。");
+  }
+  if (!errors.length) {
+    const repositoryError = await getPublicRepositoryError(repositoryUrl, { token });
+    if (repositoryError) {
+      errors.push(repositoryError);
+    }
   }
 
   if (errors.length) {
