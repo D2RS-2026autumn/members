@@ -1,6 +1,6 @@
 ---
 assignment: week-01-deep-research
-github: yingxinxin
+github: Yingxinxin4211
 studentId: "2026303120544"
 studentName: "杨文鑫"
 title: "潜育化稻田铁形态的光谱可替代性"
