@@ -56,7 +56,6 @@ body:
       description: 简要说明笔记内容、组织方式、技术实现或最值得展示的特色。
       placeholder: |
         记录课程各章节的知识点、案例和个人总结，并支持全文检索……
-      render: markdown
     validations:
       required: true
 

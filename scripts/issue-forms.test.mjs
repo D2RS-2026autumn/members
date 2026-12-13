@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { normalizeIssueFormValue, parseIssueForm } from "./issue-forms.mjs";
+import {
+  cleanSubmittedMarkdownBody,
+  normalizeAssignmentChoice,
+  normalizeIssueFormValue,
+  parseIssueForm,
+} from "./issue-forms.mjs";
 
 const homeworkLabels = [
   "选择作业",
@@ -98,3 +103,41 @@ test("兼容 Windows CRLF 换行", () => {
   assert.match(fields["作业正文"], /Windows 换行符/);
   assert.match(fields["提交前确认"], /确认/);
 });
+
+test("兼容历史 Ruby 哈希下拉框值与括号作业 ID 格式", () => {
+  const assignments = [{ id: "week-01-deep-research", title: "我的课题深度研究案例" }];
+  assert.equal(
+    normalizeAssignmentChoice(
+      '{"label" => "我的课题深度研究案例", "value" => "week-01-deep-research"}',
+      assignments,
+    ),
+    "week-01-deep-research",
+  );
+  assert.equal(
+    normalizeAssignmentChoice("我的课题深度研究案例 (week-01-deep-research)", assignments),
+    "week-01-deep-research",
+  );
+  assert.equal(
+    normalizeAssignmentChoice("week-01-deep-research", assignments),
+    "week-01-deep-research",
+  );
+});
+
+test("自动剥离 render:markdown 代码围栏与误贴的 YAML front matter", () => {
+  const wrapped = [
+    "```markdown",
+    "---",
+    "assignment: week-01-deep-research",
+    "github: octocat",
+    'studentId: "2026000000000"',
+    "---",
+    "",
+    "## 研究问题",
+    "",
+    "这里是真正的正文。",
+    "```",
+  ].join("\n");
+
+  assert.equal(cleanSubmittedMarkdownBody(wrapped), "## 研究问题\n\n这里是真正的正文。");
+});
+

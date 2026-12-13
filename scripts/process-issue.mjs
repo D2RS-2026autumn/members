@@ -9,7 +9,12 @@ import {
   loadSubmissions,
   validateLearningNotesProject,
 } from "./course-data.mjs";
-import { normalizeIssueFormValue, parseIssueForm } from "./issue-forms.mjs";
+import {
+  cleanSubmittedMarkdownBody,
+  normalizeAssignmentChoice,
+  normalizeIssueFormValue,
+  parseIssueForm,
+} from "./issue-forms.mjs";
 import { getPublicRepositoryError } from "./repository-validation.mjs";
 
 const token = process.env.SUBMISSION_BOT_TOKEN || process.env.GITHUB_TOKEN;
@@ -25,6 +30,23 @@ const registrationLabels = [
   "学号（唯一用户 ID）",
   "课程背景或学习目标（可选）",
   "登记确认",
+];
+const homeworkLabels = [
+  "选择作业",
+  "GitHub 用户名",
+  "学号（唯一用户 ID）",
+  "姓名或公开昵称",
+  "本次提交标题",
+  "作业正文",
+  "提交前确认",
+];
+const learningNotesLabels = [
+  "GitHub 用户名",
+  "仓库名称",
+  "仓库链接",
+  "公开访问链接",
+  "特色说明",
+  "提交前确认",
 ];
 
 if (!token || !repository || !eventPath) {
@@ -164,6 +186,38 @@ async function getRegisteredIdentity(githubLogin) {
     };
   }
 
+  const authorIssues =
+    (await github(
+      `/issues?state=all&creator=${encodeURIComponent(githubLogin)}&per_page=100`,
+    )) ?? [];
+  for (const item of authorIssues) {
+    if (item.pull_request || item.user?.login?.toLowerCase() !== githubLogin.toLowerCase()) {
+      continue;
+    }
+    const body = item.body ?? "";
+    if (body.includes("### 登记确认")) {
+      const fields = parseIssueForm(body, registrationLabels);
+      const studentId = getField(fields, "学号（唯一用户 ID）");
+      const studentName = getField(fields, "姓名或公开昵称");
+      if (isValidStudentId(studentId) && studentName.length >= 2) {
+        return { registration: item, studentId, studentName };
+      }
+    }
+    if (body.includes("### 选择作业")) {
+      const fields = parseIssueForm(body, homeworkLabels);
+      const formGithub = getField(fields, "GitHub 用户名");
+      const studentId = getField(fields, "学号（唯一用户 ID）");
+      const studentName = getField(fields, "姓名或公开昵称");
+      if (
+        (!formGithub || formGithub.toLowerCase() === githubLogin.toLowerCase())
+        && isValidStudentId(studentId)
+        && studentName.length >= 2
+      ) {
+        return { registration: null, studentId, studentName };
+      }
+    }
+  }
+
   throw new Error(
     "没有找到你的课程成员信息。请先提交“课程成员登记”Issue，再重新编辑本次学习笔记 Issue。",
   );
@@ -261,7 +315,28 @@ async function publishSubmission({
   markdown,
   details = [],
 }) {
-  const filePath = `submissions/${githubLogin}/${assignmentId}.md`;
+  const existingSubmissions = await loadSubmissions(await loadAssignments());
+  const alreadyArchived = existingSubmissions.find(
+    (submission) =>
+      submission.github.toLowerCase() === githubLogin.toLowerCase()
+      && submission.assignment === assignmentId,
+  );
+  if (event.action === "labeled" && alreadyArchived) {
+    await upsertIssueComment(
+      [
+        "### 作业已收录发布",
+        "",
+        `你的提交记录（\`${alreadyArchived.path}\`）已合并至主分支，课程网站更新后即可查看。`,
+        "",
+        "如需修改内容，直接编辑本 Issue 保存即可自动生成更新 PR。",
+      ].join("\n"),
+    );
+    return;
+  }
+
+  const filePath = alreadyArchived
+    ? alreadyArchived.path
+    : `submissions/${githubLogin}/${assignmentId}.md`;
   const branch = `submission/issue-${issue.number}`;
 
   try {
@@ -399,10 +474,10 @@ async function processHomework(fields) {
   const studentId = getStudentId(fields, errors);
   const studentName = getField(fields, "姓名或公开昵称");
   const title = getField(fields, "本次提交标题");
-  const assignmentId = getField(fields, "选择作业");
-  const essay = getField(fields, "作业正文");
-  const confirmation = getField(fields, "提交前确认");
   const assignments = await loadAssignments();
+  const assignmentId = normalizeAssignmentChoice(getField(fields, "选择作业"), assignments);
+  const essay = cleanSubmittedMarkdownBody(getField(fields, "作业正文"));
+  const confirmation = getField(fields, "提交前确认");
   const assignment = assignments.find((item) => item.id === assignmentId && item.status !== "draft");
 
   if (studentName.length < 2) {
@@ -420,7 +495,10 @@ async function processHomework(fields) {
     errors.push("作业正文至少需要 20 个字符。");
   }
   const characterCount = countSubmissionCharacters(essay);
-  if (assignment?.maxCharacters && characterCount > assignment.maxCharacters) {
+  const maxAllowedCharacters = assignment?.maxCharacters
+    ? assignment.maxCharacters + (assignment.maxCharactersGrace ?? 0)
+    : undefined;
+  if (maxAllowedCharacters && characterCount > maxAllowedCharacters) {
     errors.push(
       `作业正文不能超过 ${assignment.maxCharacters} 字（当前 ${characterCount} 字）。`,
     );
@@ -465,7 +543,7 @@ async function processLearningNotes(fields) {
   const repositoryName = getField(fields, "仓库名称");
   const repositoryUrl = getField(fields, "仓库链接");
   const pagesUrl = getField(fields, "公开访问链接");
-  const featureDescription = getField(fields, "特色说明");
+  const featureDescription = cleanSubmittedMarkdownBody(getField(fields, "特色说明"));
   const confirmation = getField(fields, "提交前确认");
   const assignments = await loadAssignments();
   const assignment = assignments.find(
@@ -560,46 +638,43 @@ async function processLearningNotes(fields) {
   });
 }
 
+async function ensureIssueLabel(labels, expectedLabel) {
+  if (labels.includes(expectedLabel)) {
+    return;
+  }
+  try {
+    await github(`/issues/${issue.number}/labels`, {
+      method: "POST",
+      body: { labels: [expectedLabel] },
+    });
+  } catch {
+    // Non-fatal if the label has not been created yet.
+  }
+}
+
 async function main() {
   const labels = issue.labels.map((label) => (typeof label === "string" ? label : label.name));
+  const body = issue.body ?? "";
 
-  if (labels.includes("homework-submission")) {
-    const fields = parseIssueForm(issue.body ?? "", [
-      "选择作业",
-      "GitHub 用户名",
-      "学号（唯一用户 ID）",
-      "姓名或公开昵称",
-      "本次提交标题",
-      "作业正文",
-      "提交前确认",
-    ]);
+  if (labels.includes("homework-submission") || body.includes("### 选择作业")) {
+    await ensureIssueLabel(labels, "homework-submission");
+    const fields = parseIssueForm(body, homeworkLabels);
     await processHomework(fields);
     return;
   }
-  if (labels.includes("registration")) {
-    const fields = parseIssueForm(issue.body ?? "", [
-      "GitHub 用户名",
-      "姓名或公开昵称",
-      "学号（唯一用户 ID）",
-      "课程背景或学习目标（可选）",
-      "登记确认",
-    ]);
+  if (labels.includes("registration") || body.includes("### 登记确认")) {
+    await ensureIssueLabel(labels, "registration");
+    const fields = parseIssueForm(body, registrationLabels);
     await processRegistration(fields);
     return;
   }
-  if (labels.includes("learning-notes-project")) {
-    const fields = parseIssueForm(issue.body ?? "", [
-      "GitHub 用户名",
-      "仓库名称",
-      "仓库链接",
-      "公开访问链接",
-      "特色说明",
-      "提交前确认",
-    ]);
+  if (labels.includes("learning-notes-project") || body.includes("### 公开访问链接")) {
+    await ensureIssueLabel(labels, "learning-notes-project");
+    const fields = parseIssueForm(body, learningNotesLabels);
     await processLearningNotes(fields);
     return;
   }
-  console.log("Issue 不包含可处理的课程标签，跳过。");
+  console.log("Issue 不包含可处理的课程标签或表单字段，跳过。");
 }
 
 try {

@@ -21,8 +21,7 @@ body:
       label: 选择作业
       description: 作业列表来自网站当前发布的课程作业。
       options:
-        - label: 我的课题深度研究案例
-          value: week-01-deep-research
+        - "我的课题深度研究案例 (week-01-deep-research)"
     validations:
       required: true
 
@@ -74,7 +73,6 @@ body:
         ## 我的分析
 
         在这里继续填写……
-      render: markdown
     validations:
       required: true
 

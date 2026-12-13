@@ -6,6 +6,7 @@ due: "2026-12-05T23:59:59+08:00"
 status: open
 order: 1
 maxCharacters: 500
+maxCharactersGrace: 5
 ---
 
 ## 作业目标

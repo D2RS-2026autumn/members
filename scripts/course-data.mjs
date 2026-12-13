@@ -133,6 +133,12 @@ export async function loadAssignments() {
     ) {
       errors.push("maxCharacters 必须是正整数");
     }
+    if (
+      data.maxCharactersGrace !== undefined
+      && (!Number.isInteger(data.maxCharactersGrace) || data.maxCharactersGrace < 0)
+    ) {
+      errors.push("maxCharactersGrace 必须是非负整数");
+    }
     if (data.submissionKind !== undefined && data.submissionKind !== "repository") {
       errors.push("submissionKind 当前只支持 repository");
     }
@@ -210,7 +216,10 @@ export async function loadSubmissions(assignments) {
 
     const assignment = assignmentMap.get(data.assignment);
     const characterCount = countSubmissionCharacters(markdown.body);
-    if (assignment?.maxCharacters && characterCount > assignment.maxCharacters) {
+    const maxAllowedCharacters = assignment?.maxCharacters
+      ? assignment.maxCharacters + (assignment.maxCharactersGrace ?? 0)
+      : undefined;
+    if (maxAllowedCharacters && characterCount > maxAllowedCharacters) {
       errors.push(
         `作业正文不能超过 ${assignment.maxCharacters} 字（当前 ${characterCount} 字，不含空白）`,
       );

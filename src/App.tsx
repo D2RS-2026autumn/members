@@ -1138,10 +1138,17 @@ function LearningNotesComposer({
     "- [x] 我确认仓库和 Pages 页面均为公开访问，且链接中的用户名和仓库名称正确。",
     "- [x] 我了解校验通过后系统会创建 Pull Request，最终是否合并由教师审核决定。",
   ].join("\n");
-  const issueUrl = `${repositoryUrl}/issues/new?template=${LEARNING_NOTES_ISSUE_TEMPLATE}`
-    + `&title=${encodeURIComponent(issueTitle)}`
-    + `&body=${encodeURIComponent(issueBody)}`
-    + `&labels=learning-notes-project`;
+  const issueParams = new URLSearchParams({
+    template: LEARNING_NOTES_ISSUE_TEMPLATE,
+    title: issueTitle,
+    labels: "learning-notes-project",
+    github_username: normalizedGithub,
+    repository_name: normalizedRepositoryName,
+    repository_url: normalizedProjectUrl,
+    pages_url: normalizedPagesUrl,
+    feature_description: featureDescription.trim(),
+  });
+  const issueUrl = `${repositoryUrl}/issues/new?${issueParams.toString()}`;
 
   const copyIssueBody = async () => {
     try {
