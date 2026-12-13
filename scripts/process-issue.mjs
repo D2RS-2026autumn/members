@@ -517,7 +517,7 @@ async function processHomework(fields) {
   const markdown = [
     "---",
     `assignment: ${assignmentId}`,
-    `github: ${githubLogin}`,
+    `github: ${JSON.stringify(githubLogin)}`,
     `studentId: ${JSON.stringify(studentId)}`,
     `studentName: ${JSON.stringify(studentName)}`,
     `title: ${JSON.stringify(title)}`,
