@@ -2,7 +2,7 @@
 assignment: week-02-analysis
 github: "yymmzxf01"
 studentId: "2026303120536"
-studentName: "GGBond"
+studentName: "张姝萍"
 title: "人工智能应用学习笔记：ai-course-notes"
 submittedAt: "2026-12-09T16:14:56.000Z"
 repositoryName: "ai-course-notes"

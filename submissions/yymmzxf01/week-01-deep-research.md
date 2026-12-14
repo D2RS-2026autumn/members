@@ -2,7 +2,7 @@
 assignment: week-01-deep-research
 github: yymmzxf01
 studentId: "2026303120536"
-studentName: "GGBond"
+studentName: "张姝萍"
 title: "稻田产甲烷减排机制研究"
 submittedAt: "2026-12-03T08:04:25.153Z"
 ---
