@@ -659,9 +659,10 @@ function AssignmentPage({
   const open = isAssignmentOpen(assignment);
   const lateOpen = isAcceptingLate(assignment);
   const isProjectSubmission = assignment.submissionKind === "repository";
+  const projectConfig = getRepositoryProjectConfig(assignment.id);
   const pathHint = `submissions/<你的GitHub用户名>/${assignment.id}.md`;
   const issueTemplate = isProjectSubmission
-    ? LEARNING_NOTES_ISSUE_TEMPLATE
+    ? projectConfig.issueTemplate
     : "homework-submission.yml";
 
   const ontimeCount = submissions.filter((s) => !isLate(s, assignment)).length;
@@ -835,7 +836,7 @@ function AssignmentPage({
                     </th>
                     <th>GitHub</th>
                     <th>提交标题</th>
-                    {isProjectSubmission && <th>学习笔记仓库与在线导引</th>}
+                    {isProjectSubmission && <th>{projectConfig.tableColumnTitle}</th>}
                     <th>
                       <button type="button" className="sort-btn" onClick={() => toggleSort("submittedAt")}>
                         提交时间 {sortKey === "submittedAt" ? (sortDir === "asc" ? "↑" : "↓") : ""}
@@ -960,7 +961,34 @@ const DRAFT_INTRO = `## 研究问题
 ## 关键发现与课题启示
 
 `;
-const LEARNING_NOTES_ISSUE_TEMPLATE = "learning-notes-project.yml";
+function getRepositoryProjectConfig(assignmentId: string) {
+  if (assignmentId === "week-03-ai4s-project") {
+    return {
+      issueTemplate: "ai4s-project.yml",
+      issueLabel: "ai4s-project",
+      titlePrefix: "[AI4S]",
+      heading: "登记 AI4S 项目",
+      tableColumnTitle: "项目仓库与在线访问",
+      repoExample: "ai4s-workflow",
+      descriptionLabel: "SKILL 与项目说明",
+      descriptionParamKey: "project_description",
+      descriptionPlaceholder:
+        "说明科研需求或复现文献来源、自建 SKILL 的工作流设计、调用 SKILL 完成分析与可视化的过程以及主要结论。",
+    };
+  }
+  return {
+    issueTemplate: "learning-notes-project.yml",
+    issueLabel: "learning-notes-project",
+    titlePrefix: "[学习笔记]",
+    heading: "登记学习笔记项目",
+    tableColumnTitle: "学习笔记仓库与在线导引",
+    repoExample: "ai-learning-notes",
+    descriptionLabel: "特色说明",
+    descriptionParamKey: "feature_description",
+    descriptionPlaceholder:
+      "介绍笔记内容、组织方式、技术实现或最值得展示的特色。",
+  };
+}
 
 function parseGitHubRepositoryUrl(value: string) {
   try {
@@ -1297,6 +1325,7 @@ function LearningNotesComposer({
     normalizedGithub,
     normalizedRepositoryName,
   );
+  const projectConfig = getRepositoryProjectConfig(assignment.id);
   const featureCharacters = countSubmissionCharacters(featureDescription);
   const featureValid = featureCharacters >= 20 && featureCharacters <= 2000;
   const valid =
@@ -1307,7 +1336,7 @@ function LearningNotesComposer({
     && featureValid
     && confirmed;
 
-  const issueTitle = `[学习笔记] ${normalizedGithub || "GitHub用户名"} / ${
+  const issueTitle = `${projectConfig.titlePrefix} ${normalizedGithub || "GitHub用户名"} / ${
     normalizedRepositoryName || "仓库名称"
   }`;
   const issueBody = [
@@ -1327,7 +1356,7 @@ function LearningNotesComposer({
     "",
     normalizedPagesUrl,
     "",
-    "### 特色说明",
+    `### ${projectConfig.descriptionLabel}`,
     "",
     featureDescription.trim(),
     "",
@@ -1337,14 +1366,14 @@ function LearningNotesComposer({
     "- [x] 我了解校验通过后系统会创建 Pull Request，最终是否合并由教师审核决定。",
   ].join("\n");
   const issueParams = new URLSearchParams({
-    template: LEARNING_NOTES_ISSUE_TEMPLATE,
+    template: projectConfig.issueTemplate,
     title: issueTitle,
-    labels: "learning-notes-project",
+    labels: projectConfig.issueLabel,
     github_username: normalizedGithub,
     repository_name: normalizedRepositoryName,
     repository_url: normalizedProjectUrl,
     pages_url: normalizedPagesUrl,
-    feature_description: featureDescription.trim(),
+    [projectConfig.descriptionParamKey]: featureDescription.trim(),
   });
   const issueUrl = `${repositoryUrl}/issues/new?${issueParams.toString()}`;
 
@@ -1370,7 +1399,7 @@ function LearningNotesComposer({
       label: "仓库名称",
       detail: repositoryNameValid
         ? normalizedRepositoryName
-        : "只填写仓库名，例如 ai-learning-notes",
+        : `只填写仓库名，例如 ${projectConfig.repoExample}`,
       complete: repositoryNameValid,
     },
     {
@@ -1402,7 +1431,7 @@ function LearningNotesComposer({
       complete: pagesUrlValid,
     },
     {
-      label: "特色说明",
+      label: projectConfig.descriptionLabel,
       detail: featureValid
         ? `${featureCharacters}/2000 字`
         : featureCharacters > 2000
@@ -1428,7 +1457,7 @@ function LearningNotesComposer({
         <div className="composer-title-row">
           <div>
             <p className="section-kicker">PROJECT REGISTRY</p>
-            <h1>登记学习笔记项目</h1>
+            <h1>{projectConfig.heading}</h1>
             <p>先核对仓库和 GitHub Pages 地址，校验通过后会生成预填 Issue。</p>
           </div>
           <div className="composer-progress">
@@ -1471,7 +1500,7 @@ function LearningNotesComposer({
               <input
                 value={repositoryName}
                 onChange={(event) => setRepositoryName(event.target.value)}
-                placeholder="例如 ai-learning-notes"
+                placeholder={`例如 ${projectConfig.repoExample}`}
                 spellCheck={false}
                 maxLength={100}
               />
@@ -1508,12 +1537,12 @@ function LearningNotesComposer({
           </label>
 
           <label className="composer-field body-field">
-            <span>特色说明</span>
+            <span>{projectConfig.descriptionLabel}</span>
             <textarea
               className="project-feature-field"
               value={featureDescription}
               onChange={(event) => setFeatureDescription(event.target.value)}
-              placeholder="介绍笔记内容、组织方式、技术实现或最值得展示的特色。"
+              placeholder={projectConfig.descriptionPlaceholder}
             />
             <small className={featureCharacters > 2000 ? "field-error" : ""}>
               {featureCharacters}/2000 字，至少 20 个有效字符

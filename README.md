@@ -54,6 +54,14 @@ Issue 全自动模式需要 GitHub Actions 拥有创建 Pull Request 的权限�
 
 Issue 工作流会再次执行相同校验。校验通过后，机器人从课程成员登记或已有提交中读取学号与公开姓名，生成 `submissions/<GitHub用户名>/week-02-analysis.md`，并创建 Pull Request。
 
+### 第三次作业：AI4S 工作流与数据分析项目
+
+第三次作业使用独立表单收集 AI4S 项目的 GitHub 用户名、仓库名称、仓库链接、GitHub Pages 网址和 SKILL 与项目说明：
+
+<https://github.com/D2RS-2026autumn/members/issues/new?template=ai4s-project.yml>
+
+校验规则与第二次作业一致，通过后自动生成 `submissions/<GitHub用户名>/week-03-ai4s-project.md` 并创建 Pull Request。
+
 ### 熟悉 Git 的学生
 
 也可以直接复制 [`templates/submission.md`](templates/submission.md)，在 `submissions/<你的GitHub用户名>/<作业ID>.md` 创建文件并发起 PR。

@@ -1,0 +1,72 @@
+name: AI4S 工作流与数据分析项目
+description: 登记第三次作业 AI4S 项目的公开仓库、GitHub Pages 地址、自建 SKILL 与分析说明。
+title: "[AI4S] "
+labels:
+  - ai4s-project
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ## 提交 AI4S 工作流与数据分析项目
+
+        请填写公开仓库和 GitHub Pages 项目网址。机器人会核对填写用户名是否与当前创建 Issue 的 GitHub 账户一致、公开仓库是否存在，并检查两个链接中的 GitHub 用户名和仓库名称是否对应；全部通过后才会创建提交记录和 Pull Request。
+
+        > Issue 内容是公开的，请勿填写手机号、邮箱、密钥或未脱敏科研数据。
+
+  - type: input
+    id: github_username
+    attributes:
+      label: GitHub 用户名
+      description: 必须与当前创建 Issue 的 GitHub 账户一致，不要填写 @。
+      placeholder: octocat
+    validations:
+      required: true
+
+  - type: input
+    id: repository_name
+    attributes:
+      label: 仓库名称
+      description: 只填写仓库名，不要填写用户名、域名或网址。
+      placeholder: ai4s-workflow
+    validations:
+      required: true
+
+  - type: input
+    id: repository_url
+    attributes:
+      label: 仓库链接
+      description: 正确格式为 https://github.com/<GitHub用户名>/<仓库名称>。仓库中应包含自建 SKILL 定义、分析脚本/数据及 Pages 源码。
+      placeholder: https://github.com/<GitHub用户名>/<仓库名称>
+    validations:
+      required: true
+
+  - type: input
+    id: pages_url
+    attributes:
+      label: 公开访问链接
+      description: 正确格式为 https://<GitHub用户名>.github.io/<仓库名称>/，尖括号内容替换为实际信息。
+      placeholder: https://<GitHub用户名>.github.io/<仓库名称>/
+    validations:
+      required: true
+
+  - type: textarea
+    id: project_description
+    attributes:
+      label: SKILL 与项目说明
+      description: 简要说明科研需求或复现文献来源、自建 SKILL 的工作流设计、调用 SKILL 完成分析与可视化的过程以及主要结论（20–2000 字）。
+      placeholder: |
+        1. 研究需求/复现目标：复现 XX 论文中的图 3 统计分布与回归分析……
+        2. 自建 SKILL：在 skills/paper-repro/SKILL.md 中定义了数据校验、统计检验与绘图规范……
+        3. 调用与结果：通过调用该 SKILL 生成分析脚本与交互式图表，并发布至 GitHub Pages……
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: confirmation
+    attributes:
+      label: 提交前确认
+      options:
+        - label: 我确认 GitHub 用户名属于当前账户，仓库存在且为公开访问，Pages 链接中的用户名和仓库名称正确。
+          required: true
+        - label: 我了解校验通过后系统会创建 Pull Request，最终是否合并由教师审核决定。
+          required: true

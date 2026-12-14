@@ -17,9 +17,11 @@ jobs:
       contains(github.event.issue.labels.*.name, 'homework-submission') ||
       contains(github.event.issue.labels.*.name, 'registration') ||
       contains(github.event.issue.labels.*.name, 'learning-notes-project') ||
+      contains(github.event.issue.labels.*.name, 'ai4s-project') ||
       contains(github.event.issue.body, '### 选择作业') ||
       contains(github.event.issue.body, '### 登记确认') ||
-      contains(github.event.issue.body, '### 公开访问链接')
+      contains(github.event.issue.body, '### 公开访问链接') ||
+      contains(github.event.issue.body, '### SKILL 与项目说明')
     runs-on: ubuntu-latest
     steps:
       - name: Checkout trusted default branch

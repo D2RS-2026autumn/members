@@ -48,6 +48,14 @@ const learningNotesLabels = [
   "特色说明",
   "提交前确认",
 ];
+const ai4sProjectLabels = [
+  "GitHub 用户名",
+  "仓库名称",
+  "仓库链接",
+  "公开访问链接",
+  "SKILL 与项目说明",
+  "提交前确认",
+];
 
 if (!token || !repository || !eventPath) {
   throw new Error("缺少 GITHUB_TOKEN、GITHUB_REPOSITORY 或 GITHUB_EVENT_PATH");
@@ -219,7 +227,7 @@ async function getRegisteredIdentity(githubLogin) {
   }
 
   throw new Error(
-    "没有找到你的课程成员信息。请先提交“课程成员登记”Issue，再重新编辑本次学习笔记 Issue。",
+    "没有找到你的课程成员信息。请先提交“课程成员登记”Issue，再重新编辑本次项目登记 Issue。",
   );
 }
 
@@ -489,7 +497,11 @@ async function processHomework(fields) {
   if (!assignment) {
     errors.push("请选择一个当前已发布的作业。");
   } else if (assignment.submissionKind === "repository") {
-    errors.push("该作业需要填写“人工智能应用学习笔记”专用 Issue 表单。");
+    errors.push(
+      assignment.id === "week-03-ai4s-project"
+        ? "该作业需要填写“AI4S 工作流与数据分析项目”专用 Issue 表单。"
+        : "该作业需要填写“人工智能应用学习笔记”专用 Issue 表单。",
+    );
   }
   if (essay.length < 20) {
     errors.push("作业正文至少需要 20 个字符。");
@@ -538,16 +550,25 @@ async function processHomework(fields) {
   });
 }
 
-async function processLearningNotes(fields) {
+async function processRepositoryProject(
+  fields,
+  {
+    assignmentId,
+    descriptionLabel,
+    titlePrefix,
+    bodySectionTitle,
+    errorHeading,
+  },
+) {
   const { github: githubLogin, errors } = validateIdentity(fields);
   const repositoryName = getField(fields, "仓库名称");
   const repositoryUrl = getField(fields, "仓库链接");
   const pagesUrl = getField(fields, "公开访问链接");
-  const featureDescription = cleanSubmittedMarkdownBody(getField(fields, "特色说明"));
+  const featureDescription = cleanSubmittedMarkdownBody(getField(fields, descriptionLabel));
   const confirmation = getField(fields, "提交前确认");
   const assignments = await loadAssignments();
   const assignment = assignments.find(
-    (item) => item.id === "week-02-analysis" && item.submissionKind === "repository",
+    (item) => item.id === assignmentId && item.submissionKind === "repository",
   );
 
   errors.push(
@@ -560,16 +581,16 @@ async function processLearningNotes(fields) {
   );
   const featureCharacters = countSubmissionCharacters(featureDescription);
   if (featureCharacters < 20) {
-    errors.push("特色说明至少需要 20 个有效字符。");
+    errors.push(`${descriptionLabel}至少需要 20 个有效字符。`);
   }
   if (featureCharacters > 2000) {
-    errors.push(`特色说明不能超过 2000 字（当前 ${featureCharacters} 字）。`);
+    errors.push(`${descriptionLabel}不能超过 2000 字（当前 ${featureCharacters} 字）。`);
   }
   if (!confirmation.includes("[x]")) {
     errors.push("请完成提交前确认。");
   }
   if (!assignment) {
-    errors.push("第二次作业尚未正确配置。");
+    errors.push(`作业（${assignmentId}）尚未正确配置。`);
   }
   if (!errors.length) {
     const repositoryError = await getPublicRepositoryError(repositoryUrl, { token });
@@ -582,7 +603,7 @@ async function processLearningNotes(fields) {
     await upsertIssueComment(
       `### 项目信息还不能生成提交记录\n\n${errors.map((error) => `- ${error}`).join("\n")}\n\n请直接编辑本 Issue，保存后系统会重新检查。`,
     );
-    throw new Error("学习笔记项目信息无效");
+    throw new Error(errorHeading);
   }
 
   let identity;
@@ -593,7 +614,7 @@ async function processLearningNotes(fields) {
     throw error;
   }
 
-  const title = `人工智能应用学习笔记：${repositoryName}`;
+  const title = `${titlePrefix}：${repositoryName}`;
   const body = [
     "## 项目仓库",
     "",
@@ -603,7 +624,7 @@ async function processLearningNotes(fields) {
     "",
     `[${pagesUrl}](${pagesUrl})`,
     "",
-    "## 特色说明",
+    `## ${bodySectionTitle}`,
     "",
     featureDescription,
   ].join("\n");
@@ -668,10 +689,28 @@ async function main() {
     await processRegistration(fields);
     return;
   }
+  if (labels.includes("ai4s-project") || body.includes("### SKILL 与项目说明")) {
+    await ensureIssueLabel(labels, "ai4s-project");
+    const fields = parseIssueForm(body, ai4sProjectLabels);
+    await processRepositoryProject(fields, {
+      assignmentId: "week-03-ai4s-project",
+      descriptionLabel: "SKILL 与项目说明",
+      titlePrefix: "AI4S 项目",
+      bodySectionTitle: "SKILL 与项目说明",
+      errorHeading: "AI4S 项目信息无效",
+    });
+    return;
+  }
   if (labels.includes("learning-notes-project") || body.includes("### 公开访问链接")) {
     await ensureIssueLabel(labels, "learning-notes-project");
     const fields = parseIssueForm(body, learningNotesLabels);
-    await processLearningNotes(fields);
+    await processRepositoryProject(fields, {
+      assignmentId: "week-02-analysis",
+      descriptionLabel: "特色说明",
+      titlePrefix: "人工智能应用学习笔记",
+      bodySectionTitle: "特色说明",
+      errorHeading: "学习笔记项目信息无效",
+    });
     return;
   }
   console.log("Issue 不包含可处理的课程标签或表单字段，跳过。");
