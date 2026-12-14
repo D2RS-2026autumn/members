@@ -134,7 +134,18 @@ function formatShortDate(value: string) {
 }
 
 function isAssignmentOpen(assignment: Assignment, now = Date.now()) {
-  return assignment.status === "open" && new Date(assignment.due).getTime() >= now;
+  return (
+    assignment.status === "open"
+    && (Boolean(assignment.allowLate) || new Date(assignment.due).getTime() >= now)
+  );
+}
+
+function isAcceptingLate(assignment: Assignment, now = Date.now()) {
+  return (
+    assignment.status === "open"
+    && Boolean(assignment.allowLate)
+    && new Date(assignment.due).getTime() < now
+  );
 }
 
 function isLate(submission: Submission, assignment: Assignment) {
@@ -509,13 +520,14 @@ function WorkflowIllustration() {
 
 function AssignmentCard({ assignment, index }: { assignment: Assignment; index: number }) {
   const open = isAssignmentOpen(assignment);
+  const lateOpen = isAcceptingLate(assignment);
   return (
     <a className="assignment-card" href={`#/assignment/${assignment.id}`}>
       <div className="card-number">{String(index + 1).padStart(2, "0")}</div>
       <div className="card-topline">
         <span className={`status-pill ${open ? "status-open" : "status-closed"}`}>
           <i />
-          {open ? "进行中" : "已截止"}
+          {lateOpen ? "开放补交" : open ? "进行中" : "已截止"}
         </span>
         <span className="submission-count">
           <Icon name="users" size={15} />
@@ -623,6 +635,11 @@ function AssignmentPage({
   repositoryUrl: string;
   onOpenSubmission: (submission: Submission) => void;
 }) {
+  const [query, setQuery] = useState("");
+  const [lateFilter, setLateFilter] = useState<"all" | "ontime" | "late">("all");
+  const [sortKey, setSortKey] = useState<"studentId" | "studentName" | "submittedAt">("studentId");
+  const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
+
   if (!assignment) {
     return (
       <main className="not-found">
@@ -640,11 +657,52 @@ function AssignmentPage({
     (submission) => submission.assignment === assignment.id,
   );
   const open = isAssignmentOpen(assignment);
+  const lateOpen = isAcceptingLate(assignment);
   const isProjectSubmission = assignment.submissionKind === "repository";
   const pathHint = `submissions/<你的GitHub用户名>/${assignment.id}.md`;
   const issueTemplate = isProjectSubmission
     ? LEARNING_NOTES_ISSUE_TEMPLATE
     : "homework-submission.yml";
+
+  const ontimeCount = submissions.filter((s) => !isLate(s, assignment)).length;
+  const lateCount = submissions.length - ontimeCount;
+
+  const filteredSubmissions = submissions
+    .filter((submission) => {
+      const late = isLate(submission, assignment);
+      if (lateFilter === "ontime" && late) return false;
+      if (lateFilter === "late" && !late) return false;
+      const q = query.trim().toLowerCase();
+      if (!q) return true;
+      return [
+        submission.studentId,
+        submission.studentName,
+        submission.github,
+        submission.title,
+        submission.repositoryName,
+        submission.repositoryUrl,
+      ].some((field) => (field ?? "").toLowerCase().includes(q));
+    })
+    .sort((a, b) => {
+      let cmp = 0;
+      if (sortKey === "studentId") {
+        cmp = a.studentId.localeCompare(b.studentId);
+      } else if (sortKey === "studentName") {
+        cmp = a.studentName.localeCompare(b.studentName, "zh-CN");
+      } else {
+        cmp = new Date(a.submittedAt).getTime() - new Date(b.submittedAt).getTime();
+      }
+      return sortDir === "asc" ? cmp : -cmp;
+    });
+
+  function toggleSort(key: "studentId" | "studentName" | "submittedAt") {
+    if (sortKey === key) {
+      setSortDir((prev) => (prev === "asc" ? "desc" : "asc"));
+    } else {
+      setSortKey(key);
+      setSortDir(key === "submittedAt" ? "desc" : "asc");
+    }
+  }
 
   return (
     <main className="assignment-page">
@@ -657,13 +715,13 @@ function AssignmentPage({
           <div>
             <span className={`status-pill ${open ? "status-open" : "status-closed"}`}>
               <i />
-              {open ? "正在开放" : "已截止"}
+              {lateOpen ? "开放补交" : open ? "正在开放" : "已截止"}
             </span>
             <h1>{assignment.title}</h1>
             <p>{assignment.description}</p>
           </div>
           <div className="due-card">
-            <span>截止时间</span>
+            <span>{lateOpen ? "原定截止（当前支持补交）" : "截止时间"}</span>
             <strong>{formatDate(assignment.due)}</strong>
             <small>
               北京时间 · UTC+8
@@ -673,63 +731,36 @@ function AssignmentPage({
         </div>
       </div>
 
-      <div className="assignment-layout">
-        <article className="instruction-panel">
-          <div className="panel-title">
-            <Icon name="book" size={19} />
-            <span>作业说明</span>
+      <div className="assignment-main-stack">
+        <section className="submit-banner">
+          <div className="submit-banner-copy">
+            <span>
+              {lateOpen
+                ? "补交通道已重新开启"
+                : isProjectSubmission
+                  ? "项目信息登记"
+                  : "零命令行提交"}
+            </span>
+            <strong>
+              {lateOpen
+                ? "尚未提交或需要修正的同学，可继续通过在线表单或 Issue 补交"
+                : isProjectSubmission
+                  ? "实时核对用户名、仓库名称和两个公开链接，再生成 Issue"
+                  : "在线填写、实时检查，再跳到 GitHub 网页编辑器"}
+            </strong>
+            <small>{isProjectSubmission ? "Issue → 自动校验 → 提交 PR" : pathHint}</small>
           </div>
-          <Markdown source={assignment.instructionsMarkdown} />
-        </article>
-
-        <aside className="submission-panel">
-          <div className="panel-title">
-            <Icon name="users" size={19} />
-            <span>已提交作品</span>
-            <b>{submissions.length}</b>
-          </div>
-          <div className="submission-list">
-            {submissions.length ? (
-              submissions.map((submission) => (
-                <button
-                  key={submission.path}
-                  className="submission-item"
-                  onClick={() => onOpenSubmission(submission)}
-                >
-                  <span className="avatar">{submission.studentName.slice(0, 1)}</span>
-                  <span className="submission-copy">
-                    <strong>{submission.studentName}</strong>
-                    <small>@{submission.github} · 学号 {submission.studentId}</small>
-                  </span>
-                  <span className="submission-time">
-                    {formatShortDate(submission.submittedAt)}
-                    {isLate(submission, assignment) && <i>迟交</i>}
-                  </span>
-                  <Icon name="chevron" size={16} />
-                </button>
-              ))
-            ) : (
-              <div className="submission-empty">
-                <div>
-                  <Icon name="file" size={24} />
-                </div>
-                <h3>等待第一份提交</h3>
-                <p>合并 PR 后，作品会自动出现在这里。</p>
-              </div>
-            )}
-          </div>
-          <div className="submit-card">
-            <span>{isProjectSubmission ? "项目信息登记" : "零命令行提交"}</span>
-            <p>
-              {isProjectSubmission
-                ? "实时核对用户名、仓库名称和两个公开链接，再生成 Issue。"
-                : "在线填写、实时检查，再跳到 GitHub 网页编辑器。"}
-            </p>
+          <div className="submit-banner-actions">
             <a className="submit-card-primary" href={`#/submit/${assignment.id}`}>
-              {isProjectSubmission ? "在线登记项目" : "在线填写并提交"}
+              {isProjectSubmission
+                ? lateOpen
+                  ? "在线补交 / 登记项目"
+                  : "在线登记项目"
+                : lateOpen
+                  ? "在线填写并补交"
+                  : "在线填写并提交"}
               <Icon name="arrow" size={16} />
             </a>
-            <code>{isProjectSubmission ? "Issue → 自动校验 → 提交 PR" : pathHint}</code>
             <a
               className="submit-card-secondary"
               href={`${repositoryUrl}/issues/new?template=${issueTemplate}`}
@@ -740,7 +771,174 @@ function AssignmentPage({
               <Icon name="arrow" size={14} />
             </a>
           </div>
-        </aside>
+        </section>
+
+        <section className="submission-table-panel">
+          <div className="panel-title">
+            <Icon name="users" size={19} />
+            <span>已提交作业检索表</span>
+            <b>{submissions.length}</b>
+          </div>
+
+          <div className="data-table-toolbar">
+            <input
+              type="search"
+              className="data-table-search"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder={
+                isProjectSubmission
+                  ? "快速检索：输入学号、姓名、GitHub 用户名、仓库名或标题..."
+                  : "快速检索：输入学号、姓名、GitHub 用户名或提交标题..."
+              }
+            />
+            <div className="data-table-filters">
+              <button
+                type="button"
+                className={`filter-chip ${lateFilter === "all" ? "active" : ""}`}
+                onClick={() => setLateFilter("all")}
+              >
+                全部 ({submissions.length})
+              </button>
+              <button
+                type="button"
+                className={`filter-chip ${lateFilter === "ontime" ? "active" : ""}`}
+                onClick={() => setLateFilter("ontime")}
+              >
+                按时 ({ontimeCount})
+              </button>
+              <button
+                type="button"
+                className={`filter-chip ${lateFilter === "late" ? "active" : ""}`}
+                onClick={() => setLateFilter("late")}
+              >
+                补交/迟交 ({lateCount})
+              </button>
+            </div>
+          </div>
+
+          {filteredSubmissions.length ? (
+            <div className="data-table-wrap">
+              <table className="submission-data-table">
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>
+                      <button type="button" className="sort-btn" onClick={() => toggleSort("studentId")}>
+                        学号 {sortKey === "studentId" ? (sortDir === "asc" ? "↑" : "↓") : ""}
+                      </button>
+                    </th>
+                    <th>
+                      <button type="button" className="sort-btn" onClick={() => toggleSort("studentName")}>
+                        姓名 {sortKey === "studentName" ? (sortDir === "asc" ? "↑" : "↓") : ""}
+                      </button>
+                    </th>
+                    <th>GitHub</th>
+                    <th>提交标题</th>
+                    {isProjectSubmission && <th>学习笔记仓库与在线导引</th>}
+                    <th>
+                      <button type="button" className="sort-btn" onClick={() => toggleSort("submittedAt")}>
+                        提交时间 {sortKey === "submittedAt" ? (sortDir === "asc" ? "↑" : "↓") : ""}
+                      </button>
+                    </th>
+                    <th>内容</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredSubmissions.map((submission, index) => {
+                    const late = isLate(submission, assignment);
+                    return (
+                      <tr key={submission.path}>
+                        <td className="mono">{index + 1}</td>
+                        <td className="mono">{submission.studentId}</td>
+                        <td>
+                          <strong>{submission.studentName}</strong>
+                        </td>
+                        <td className="mono">
+                          <a
+                            href={`https://github.com/${encodeURIComponent(submission.github)}`}
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            @{submission.github}
+                          </a>
+                        </td>
+                        <td>
+                          <button
+                            type="button"
+                            className="table-title-btn"
+                            onClick={() => onOpenSubmission(submission)}
+                          >
+                            {submission.title}
+                          </button>
+                        </td>
+                        {isProjectSubmission && (
+                          <td>
+                            <div className="repo-guide-links">
+                              {submission.repositoryUrl && (
+                                <a
+                                  className="repo-chip"
+                                  href={submission.repositoryUrl}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                >
+                                  仓库：{submission.repositoryName || "源码"}
+                                </a>
+                              )}
+                              {submission.pagesUrl && (
+                                <a
+                                  className="repo-chip repo-chip-pages"
+                                  href={submission.pagesUrl}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                >
+                                  在线访问 ↗
+                                </a>
+                              )}
+                            </div>
+                          </td>
+                        )}
+                        <td className="mono">
+                          <span>{formatShortDate(submission.submittedAt)}</span>
+                          {late && <i className="late-tag">补交</i>}
+                        </td>
+                        <td>
+                          <button
+                            type="button"
+                            className="table-view-btn"
+                            onClick={() => onOpenSubmission(submission)}
+                          >
+                            查看
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <div className="submission-empty">
+              <div>
+                <Icon name="file" size={24} />
+              </div>
+              <h3>{submissions.length ? "没有找到匹配的提交记录" : "等待第一份提交"}</h3>
+              <p>
+                {submissions.length
+                  ? "请尝试更换学号、姓名或 GitHub 用户名关键词。"
+                  : "合并 PR 后，作品会自动出现在这里。"}
+              </p>
+            </div>
+          )}
+        </section>
+
+        <article className="instruction-panel">
+          <div className="panel-title">
+            <Icon name="book" size={19} />
+            <span>作业说明</span>
+          </div>
+          <Markdown source={assignment.instructionsMarkdown} />
+        </article>
       </div>
     </main>
   );

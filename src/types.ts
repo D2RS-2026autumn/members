@@ -15,6 +15,7 @@ export interface Assignment {
   description: string;
   due: string;
   status: AssignmentStatus;
+  allowLate?: boolean;
   order: number;
   maxCharacters?: number;
   submissionKind?: "repository";

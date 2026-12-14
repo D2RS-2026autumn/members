@@ -139,6 +139,9 @@ export async function loadAssignments() {
     ) {
       errors.push("maxCharactersGrace 必须是非负整数");
     }
+    if (data.allowLate !== undefined && typeof data.allowLate !== "boolean") {
+      errors.push("allowLate 必须是布尔值");
+    }
     if (data.submissionKind !== undefined && data.submissionKind !== "repository") {
       errors.push("submissionKind 当前只支持 repository");
     }

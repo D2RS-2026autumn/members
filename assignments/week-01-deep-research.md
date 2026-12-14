@@ -4,6 +4,7 @@ title: 我的课题深度研究案例
 description: 选择课题中的关键问题，使用 Deep Research 或类似能力完成检索、核验与综合，并提交不超过 500 字的案例。
 due: "2026-12-05T23:59:59+08:00"
 status: open
+allowLate: true
 order: 1
 maxCharacters: 500
 maxCharactersGrace: 5

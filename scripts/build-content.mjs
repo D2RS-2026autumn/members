@@ -18,6 +18,7 @@ const publicAssignments = assignments
     description: assignment.description,
     due: new Date(assignment.due).toISOString(),
     status: assignment.status,
+    allowLate: Boolean(assignment.allowLate),
     order: assignment.order,
     maxCharacters: assignment.maxCharacters,
     submissionKind: assignment.submissionKind,
