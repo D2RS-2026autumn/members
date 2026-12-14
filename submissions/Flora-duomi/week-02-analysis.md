@@ -2,7 +2,7 @@
 assignment: week-02-analysis
 github: "flora-duomi"
 studentId: "2026303120557"
-studentName: "flora"
+studentName: "王胤鸿"
 title: "人工智能应用学习笔记：ai-course-notes"
 submittedAt: "2026-12-11T06:57:15.000Z"
 repositoryName: "ai-course-notes"
