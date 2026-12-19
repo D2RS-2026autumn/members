@@ -4,7 +4,7 @@ github: "hjdf1"
 studentId: "2026303120504"
 studentName: "张李锌"
 title: "AI4S 项目：soybean-biocro-analysis"
-submittedAt: "2026-12-19T14:53:03.000Z"
+submittedAt: "2026-12-19T15:00:31.000Z"
 repositoryName: "soybean-biocro-analysis"
 repositoryUrl: "https://github.com/hjdf1/soybean-biocro-analysis"
 pagesUrl: "https://hjdf1.github.io/soybean-biocro-analysis/"
@@ -26,15 +26,7 @@ pagesUrl: "https://hjdf1.github.io/soybean-biocro-analysis/"
 - Matthews et al. (2022), in silico Plants：Soybean-BioCro 模型，cropsinsilico/Soybean-BioCro
 - He & Matthews (2023), Field Crops Research：光合作用敏感性分析，cropsinsilico/Soybean-Sensitivity
 - He et al. (2024), in silico Plants：BioCro-ePhotosynthesis 耦合模型，Matthews-Research-Group/BioCro-ePhotosynthesis
-2. Skill 的工作流设计
-
-Skill 定义在 hjdf1/soybean-biocro-analysis，核心流程为：
-1. 资源校验：检查本地官方仓库、脚本、数据文件、子模块与 R 环境；缺失文件不得臆造，必要时查询网页版 GitHub。
-2. 数据预处理：统一生物量、LAI、天气和 RDS 输出的时间与器官命名，处理生长季切片、缺失值、单位及模型—观测器官对应关系。
-3. EDA 与质量检查：检查缺失、重复、负值和覆盖范围，输出分组统计、轨迹、相关性与观测—模拟对比。
-4. 统计与复现：复用官方归一化加权 MSE/RMSE、calc_difference、Vcmax/Jmax 敏感性网格、ePhotosynthesis 情景对比和 1000 次 Bootstrap。
-5. 可视化与结论：生成出版级图表，并依据计算表格、误差指标、效应量和不确定性区间形成结论。
-6. 工作流留痕：保存分析脚本、参考数据、官方调用记录、图表、CSV 和网页报告。
+2. Skill 的工作流设计Skill 定义在 hjdf1/soybean-biocro-analysis，核心流程为：资源校验——数据预处理——EDA 与质量检查—— 统计与复现——可视化与结论——工作流留痕
 3. 调用 Skill 完成分析与可视化的过程
 - 下载并校验三个官方仓库的示例数据，安装 R 4.6.2 及所需 CRAN 包。
 - 在独立副本中运行官方 run_fig1.R、run_fig2.R、run_fig4.R、plot_FigS1.R 和 plotting_barplot.R，避免覆盖原始仓库文件。
