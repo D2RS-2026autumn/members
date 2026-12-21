@@ -3,8 +3,8 @@ id: week-02-analysis
 title: 人工智能应用学习笔记
 description: 登记《人工智能应用》学习笔记项目仓库、GitHub Pages 部署网址和项目特色。
 due: "2026-12-12T23:59:59+08:00"
-status: open
-allowLate: true
+status: closed
+allowLate: false
 order: 2
 submissionKind: repository
 ---
